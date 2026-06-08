@@ -10,13 +10,13 @@
 - Repo : `emmanueldelasse-droid/Bob-The-Bagel`
 - Branche : `main`
 - Déploiement : GitHub Pages
-- Dernière mise à jour : 2026-04-26
+- Dernière mise à jour : 2026-06-08
 - Dernière IA : Claude (Sonnet 4.6)
 
 ## 2) RÉSUMÉ ULTRA-COURT
 - Runtime réel : app statique `index.html` + modules JS ES6, **pas React**.
 - Backend cible : Supabase comme **source de vérité unique**.
-- État réel : commandes, stock et chat sont branchés à Supabase avec hydratation, synchro live et états UI visibles ; en mode test local, commandes, stock ET chat retombent désormais tous en local. Les photos chat sont envoyées (Supabase Storage en prod, data URL en test). Les boutiques sont maintenant hydratées depuis Supabase (`A.shops`) avec fallback local sur le hardcode `SHOPS`. L'accueil reste en accès test direct par boutons Admin/User.
+- État réel : commandes, stock et chat sont branchés à Supabase avec hydratation, synchro live et états UI visibles ; en mode test local, tout retombe en local. Login par pseudo OU email (RPC Supabase `get_email_by_username`). Création de comptes inclut champ pseudo unique. 2 PRs ouvertes non mergées (#5 feature Manager, #10 Pages fix). Migration SQL `username`/`email` sur `profiles` + RPC non encore appliquée en prod.
 
 ## 3) ÉTAT ACTUEL RÉEL
 ### Ce qui existe déjà
@@ -34,7 +34,8 @@
 - Audit boutique (admin → onglet Audit : liste, création, sections propreté/stock/équipements/hygiène/service, photos par item + photo générale, score auto OK/KO/N/A)
 
 ### Ce qui est déjà branché côté Supabase
-- Auth email / mot de passe toujours disponible côté backend cible
+- Auth login mixte : pseudo OU email — RPC `get_email_by_username` (SECURITY DEFINER) résout le pseudo en email avant signIn
+- Création de compte admin/boss : champs Nom + **Pseudo** + Email + Mot de passe + Rôle ; pseudo unique (index partiel `lower(username)`)
 - Accueil login basculé en accès test direct par boutons Admin/User sans mot de passe
 - Commandes et stock retombent en persistance locale en mode test si l'anon key front est invalide
 - Profil utilisateur
@@ -53,7 +54,7 @@
 
 ### Ce qui reste faux / incomplet
 - Calendrier encore local
-- Admin users faux : création locale alors que login réel = Supabase Auth
+- **Migration SQL non appliquée en prod** : colonnes `username` + `email` sur `profiles`, index `lower(username)`, RPC `get_email_by_username` (PR #17 mergée mais schéma Supabase pas à jour)
 - Mot de passe profil/admin non réellement branché
 - Droits par boutique non réellement appliqués côté front
 - Admin ne gère pas encore ajout/suppression boutiques
@@ -100,14 +101,16 @@
 - `js/views/audit.js`
 
 ## 7) PROCHAINE ACTION UNIQUE
-**NEXT_ACTION** : valider les appels Supabase réels en prod (commandes, stock, chat, boutiques) maintenant que la clé anon est correcte (PR #15), puis provisionner la table `audits` et le bucket `audit-photos` (RLS admin/manager).
+**NEXT_ACTION** : appliquer dans la console Supabase (SQL Editor) la migration de PR #17 — `ADD COLUMN username / email` sur `profiles`, index unique `lower(username)`, RPC `get_email_by_username` + `GRANT EXECUTE anon/authenticated` — pour que le login mixte pseudo/email fonctionne en prod. Puis provisionner `audits` + bucket `audit-photos`.
 
 ## 8) BLOCAGES / RISQUES
 - App encore hybride = comportement non totalement fiable en multi-utilisateur réel
 - Mapping Supabase encore partiellement défensif car schéma distant pas encore totalement reflété dans le front
+- **2 PRs ouvertes** : PR #5 (rework Manager complet, backend planning/notifs/calendar — nécessite migration SQL `supabase/migrations/2026_04_24_bob_backend.sql`) et PR #10 (alignement GitHub Pages source → `main`). Les deux attendent décision merge/close.
+- Migration PR #17 (`username`/`email` + RPC) non appliquée en prod → login mixte pseudo/email non fonctionnel sur GitHub Pages
 - Faux sentiment de “fini” sur admin / calendrier / photos chat
 - Référentiel visuel ancien possiblement contradictoire avec le runtime actuel
-- ~~La clé Supabase front actuelle répond `Invalid API key`~~ → **RÉSOLU** (PR #15 mergée le 2026-04-26 : clé anon JWT correctement formée, tous les appels Supabase débloqués)
+- ~~La clé Supabase front actuelle répond `Invalid API key`~~ → **RÉSOLU** (PR #15 mergée le 2026-04-26)
 
 ## 9) PLANNING D'AMÉLIORATION VIVANT
 > À mettre à jour à chaque session. Garder court. Mettre un seul statut par ligne.
@@ -123,8 +126,9 @@
 | D1 | Reprendre `state.js` + boot + séparation UI/données métier | DOING | P0 | Noyau propre |
 | E1 | Brancher les commandes réellement sur Supabase | DOING | P0 | Commandes cohérentes boutique/cuisine |
 | F1 | Brancher le stock réellement sur Supabase | DOING | P0 | Stock partagé fiable |
-| G1 | Refaire l'admin utilisateurs avec vrai flux Supabase Auth | TODO | P0 | Création de comptes réellement utilisables |
-| H1 | Sortir les boutiques du hardcode `SHOPS` | DOING | P1 | Boutiques dynamiques |
+| G1 | Refaire l'admin utilisateurs avec vrai flux Supabase Auth | DOING | P0 | Création de comptes réellement utilisables |
+| G2 | Appliquer migration SQL PR #17 (username/email/RPC) en prod | TODO | P0 | Login mixte pseudo/email fonctionnel en prod |
+| H1 | Sortir les boutiques du hardcode `SHOPS` | DONE | P1 | Boutiques dynamiques |
 | I1 | Appliquer les vrais droits par boutique | TODO | P1 | Accès filtrés correctement |
 | J1 | Brancher le chat réellement sur Supabase | DONE | P1 | Messagerie multi-utilisateur réelle |
 | K1 | Ajouter les photos dans le chat | DOING | P1 | Échange de photos opérationnel |
@@ -134,6 +138,9 @@
 | O1 | Supprimer les faux écrans “finis” | TODO | P1 | Produit plus honnête et plus propre |
 | P1 | Ajouter des états loading/error visibles sur commandes/stock | DONE | P1 | UX plus fiable et moins trompeuse |
 | Q1 | Section audit admin (propreté/stock/équipements/hygiène/service) | DOING | P1 | Manager peut auditer une boutique avec photos + score |
+| R1 | Provisionner table `audits` + bucket `audit-photos` Supabase (RLS) | TODO | P1 | Audits persistants en prod |
+| S1 | Évaluer PR #5 (Manager rework complet) — merger ou rebaser | TODO | P1 | Features planning/notifs/calendar disponibles ou backlog clair |
+| T1 | Fermer ou merger PR #10 (alignement GitHub Pages source → main) | TODO | P2 | Pages aligné sur main |
 
 ## 10) DERNIÈRES DÉCISIONS VALIDÉES
 - Runtime officiel de reprise = app actuelle HTML/JS modulaire
@@ -152,15 +159,20 @@
 - Audits boutique : section dédiée côté admin avec sections prédéfinies (propreté/stock/équipements/hygiène/service), items ok/nok/na + commentaire + photos multiples, photo générale, score OK/KO auto, brouillon ou clôturé. Persistance locale (`A.audits`, clé `au`), upsert Supabase `audits` en prod (fallback silencieux vers local si erreur)
 - Rôle admin = superset du rôle user : au login, l'admin atterrit désormais sur la page `select` comme un user (accès boutiques + cuisine + chat + calendrier via les onglets) et dispose en plus d'un bouton "Panneau admin" rouge sur `select` qui mène à `bAdmin` (bannière, utilisateurs, produits, audit, logs)
 - Audit contextuel : un onglet 🔍 Audit apparaît dans la vue boutique uniquement si l'utilisateur est admin. En contexte "shop" (`A.auditContext = 'shop'`), la liste est filtrée sur `A.selShop`, les filtres inter-boutiques sont masqués et le dropdown boutique de l'édition est remplacé par une puce figée. Le panneau admin garde la vue audit globale (`A.auditContext = 'admin'`) avec filtres + bouton par boutique.
+- Login mixte pseudo OU email (PR #17) : champ unique "Pseudo ou email" — si `@` → signIn direct ; sinon → RPC `get_email_by_username` (SECURITY DEFINER) → signIn. Pseudo unique (2-30 chars, `a-z0-9._-`, index partiel `lower(username)`). Création de compte admin/boss inclut champ pseudo. **Migration SQL PR #17 à appliquer en prod avant usage.**
 
 ## 11) DERNIÈRE SESSION
-- Date : 2026-04-26
-- IA : Claude (Sonnet 4.6)
-- Fait : correction clé anon Supabase (JWT corrompu `iss=supabalartaqvcehpohfsr` → clé correcte), PR #15 mergée — tous les appels Supabase débloqués ; mise à jour SESSION.md
-- Fichiers modifiés : `js/api/supabase.js` (clé anon), `SESSION.md`
-- Points ouverts : valider les appels Supabase en prod (commandes/stock/chat/boutiques/audits) avec la nouvelle clé ; provisionner table `audits` + bucket `audit-photos` (RLS) ; G1 (admin users Supabase Auth) ; I1 (droits par boutique)
+- Date : 2026-06-08
+- IA : Claude (Sonnet 4.6) — session de synchronisation SESSION.md (routine planifiée)
+- Fait : mise à jour SESSION.md pour refléter PR #17 (mergée le 2026-04-26 après le dernier commit SESSION.md) ; aucun code modifié
+- Fichiers modifiés : `SESSION.md`
+- Points ouverts : migration SQL PR #17 à appliquer en prod ; PR #5 et PR #10 ouvertes à traiter ; audits table + bucket à provisionner
 
-### Session précédente (2026-04-22 — Claude Opus 4.7)
+### Session précédente (2026-04-26 — Claude Sonnet 4.6)
+- Fait : correction clé anon Supabase (PR #15) + login mixte pseudo/email + champ pseudo création de compte (PR #17 mergée le même jour après le commit SESSION.md)
+- Fichiers modifiés : `js/api/supabase.js`, `js/auth.js`, `js/views/login.js`, `js/modules/admin.js`, `js/views/admin.js`, `js/state.js`, `SUPABASE_SETUP.md`, `SESSION.md`
+
+### Session (2026-04-22 — Claude Opus 4.7)
 - Fait : alignement du chat sur le mode test + photos chat (bouton 📎) + sortie des boutiques du hardcode `SHOPS` via `A.shops` hydraté par `loadShopsIntoState` + section Audit admin complète (module + vue + intégration onglet admin)
 - Fichiers créés : `js/modules/audit.js`, `js/views/audit.js`
 
