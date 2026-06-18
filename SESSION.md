@@ -10,17 +10,18 @@
 - Repo : `emmanueldelasse-droid/Bob-The-Bagel`
 - Branche : `main`
 - Déploiement : GitHub Pages
-- Dernière mise à jour : 2026-04-26
-- Dernière IA : Claude (Sonnet 4.6)
+- Dernière mise à jour : 2026-06-18
+- Dernière IA : Claude (Sonnet 4.6) — session automatique
 
 ## 2) RÉSUMÉ ULTRA-COURT
 - Runtime réel : app statique `index.html` + modules JS ES6, **pas React**.
 - Backend cible : Supabase comme **source de vérité unique**.
-- État réel : commandes, stock et chat sont branchés à Supabase avec hydratation, synchro live et états UI visibles ; en mode test local, commandes, stock ET chat retombent désormais tous en local. Les photos chat sont envoyées (Supabase Storage en prod, data URL en test). Les boutiques sont maintenant hydratées depuis Supabase (`A.shops`) avec fallback local sur le hardcode `SHOPS`. L'accueil reste en accès test direct par boutons Admin/User.
+- État réel : commandes, stock et chat sont branchés à Supabase avec hydratation, synchro live et états UI visibles ; en mode test local, commandes, stock ET chat retombent désormais tous en local. Les photos chat sont envoyées (Supabase Storage en prod, data URL en test). Les boutiques sont maintenant hydratées depuis Supabase (`A.shops`) avec fallback local sur le hardcode `SHOPS`. Login accepte pseudo **ou** email (résolution via RPC `get_email_by_username`). L'accueil reste en accès test direct par boutons Admin/User.
 
 ## 3) ÉTAT ACTUEL RÉEL
 ### Ce qui existe déjà
-- Login
+- Login (pseudo **ou** email — résolution via RPC Supabase `get_email_by_username`)
+- Pseudo unique à la création de compte (insensible à la casse, index partiel `lower(username)`)
 - Sélection d'espace
 - Vue boutique
 - Vue cuisine
@@ -100,7 +101,7 @@
 - `js/views/audit.js`
 
 ## 7) PROCHAINE ACTION UNIQUE
-**NEXT_ACTION** : valider les appels Supabase réels en prod (commandes, stock, chat, boutiques) maintenant que la clé anon est correcte (PR #15), puis provisionner la table `audits` et le bucket `audit-photos` (RLS admin/manager).
+**NEXT_ACTION** : valider les appels Supabase en prod avec la vraie clé anon (commandes, stock, chat, boutiques, login pseudo via RPC), puis provisionner table `audits` + bucket `audit-photos` (RLS admin/manager) — cf. SUPABASE_SETUP.md.
 
 ## 8) BLOCAGES / RISQUES
 - App encore hybride = comportement non totalement fiable en multi-utilisateur réel
@@ -123,7 +124,8 @@
 | D1 | Reprendre `state.js` + boot + séparation UI/données métier | DOING | P0 | Noyau propre |
 | E1 | Brancher les commandes réellement sur Supabase | DOING | P0 | Commandes cohérentes boutique/cuisine |
 | F1 | Brancher le stock réellement sur Supabase | DOING | P0 | Stock partagé fiable |
-| G1 | Refaire l'admin utilisateurs avec vrai flux Supabase Auth | TODO | P0 | Création de comptes réellement utilisables |
+| G1 | Refaire l'admin utilisateurs avec vrai flux Supabase Auth | DOING | P0 | Création de comptes réellement utilisables |
+| R1 | Login mixte pseudo/email + champ pseudo création compte | DONE | P1 | Connexion par pseudo résolue via RPC `get_email_by_username` (PR #17) |
 | H1 | Sortir les boutiques du hardcode `SHOPS` | DOING | P1 | Boutiques dynamiques |
 | I1 | Appliquer les vrais droits par boutique | TODO | P1 | Accès filtrés correctement |
 | J1 | Brancher le chat réellement sur Supabase | DONE | P1 | Messagerie multi-utilisateur réelle |
@@ -154,11 +156,16 @@
 - Audit contextuel : un onglet 🔍 Audit apparaît dans la vue boutique uniquement si l'utilisateur est admin. En contexte "shop" (`A.auditContext = 'shop'`), la liste est filtrée sur `A.selShop`, les filtres inter-boutiques sont masqués et le dropdown boutique de l'édition est remplacé par une puce figée. Le panneau admin garde la vue audit globale (`A.auditContext = 'admin'`) avec filtres + bouton par boutique.
 
 ## 11) DERNIÈRE SESSION
-- Date : 2026-04-26
-- IA : Claude (Sonnet 4.6)
-- Fait : correction clé anon Supabase (JWT corrompu `iss=supabalartaqvcehpohfsr` → clé correcte), PR #15 mergée — tous les appels Supabase débloqués ; mise à jour SESSION.md
-- Fichiers modifiés : `js/api/supabase.js` (clé anon), `SESSION.md`
-- Points ouverts : valider les appels Supabase en prod (commandes/stock/chat/boutiques/audits) avec la nouvelle clé ; provisionner table `audits` + bucket `audit-photos` (RLS) ; G1 (admin users Supabase Auth) ; I1 (droits par boutique)
+- Date : 2026-06-18
+- IA : Claude (Sonnet 4.6) — session automatique (audit SESSION.md)
+- Fait : mise à jour SESSION.md pour refléter PR #17 (login mixte pseudo/email + champ pseudo à la création) mergée le 2026-04-26 ; backlog mis à jour (G1 → DOING, R1 → DONE)
+- Fichiers modifiés : `SESSION.md`
+- Points ouverts : valider appels Supabase en prod (login RPC + commandes/stock/chat/boutiques/audits) ; provisionner table `audits` + bucket `audit-photos` ; G1 (admin users flux complet) ; I1 (droits par boutique) ; L1 (calendrier Supabase)
+
+### Session précédente (2026-04-26 — Claude Sonnet 4.6)
+- Fait : correction clé anon Supabase (JWT corrompu `iss=supabalartaqvcehpohfsr` → clé correcte), PR #15 mergée — tous les appels Supabase débloqués ; login mixte pseudo/email + champ pseudo à la création (PR #17 mergée)
+- Fichiers modifiés : `js/api/supabase.js` (clé anon), `js/auth.js`, `js/api/supabase.js`, `js/modules/admin.js`, `js/views/login.js`, `js/views/admin.js`, `js/state.js`, `SUPABASE_SETUP.md`, `SESSION.md`
+- Points ouverts : valider Supabase en prod avec nouvelle clé ; provisionner table `audits` + bucket `audit-photos` ; G1 ; I1
 
 ### Session précédente (2026-04-22 — Claude Opus 4.7)
 - Fait : alignement du chat sur le mode test + photos chat (bouton 📎) + sortie des boutiques du hardcode `SHOPS` via `A.shops` hydraté par `loadShopsIntoState` + section Audit admin complète (module + vue + intégration onglet admin)
